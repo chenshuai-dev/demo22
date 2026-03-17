@@ -1,0 +1,29 @@
+# 虚拟环境
+clean_env2/
+.venv/
+env/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# IDE 配置
+.idea/
+.vscode/
+
+# 向量数据库
+chroma_db/
+
+# 本地模型文件
+local_models/all-MiniLM-L6-v2/
+local_models/bge-reranker-base/
+
+# 会话历史
+sessions/
+
+# 环境变量文件
+.env
+
+# 其他临时文件
+*.log
+*.bak
