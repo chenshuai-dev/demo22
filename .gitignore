@@ -20,6 +20,9 @@ local_models/bge-reranker-base/
 
 # 会话历史
 sessions/
+#pdf
+data/
+
 
 # 环境变量文件
 .env

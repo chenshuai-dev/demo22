@@ -5,7 +5,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import Chroma
 
 # 本地模型绝对路径（请根据你的实际路径确认）
-LOCAL_MODEL_PATH = "D:/Users/陈帅/PycharmProjects/pythonProject1/local_models/all-MiniLM-L6-v2"
+LOCAL_MODEL_PATH = "./local_models/all-MiniLM-L6-v2"
 
 embeddings = HuggingFaceEmbeddings(
     model_name=LOCAL_MODEL_PATH,
