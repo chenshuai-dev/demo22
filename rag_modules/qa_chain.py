@@ -5,8 +5,7 @@ from langchain_core.messages import HumanMessage
 from sentence_transformers import CrossEncoder
 from rank_bm25 import BM25Okapi
 from langchain_core.documents import Document
-import jieba  # 启用 jieba 分词
-
+import jieba
 # ===== 本地重排模型路径（请根据你的实际路径修改）=====
 LOCAL_RERANKER_PATH = "./local_models/bge-reranker-base/BAAI/bge-reranker-base"
 try:

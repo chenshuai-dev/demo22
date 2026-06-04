@@ -2,8 +2,8 @@ import os
 from rag_modules.document_loader import load_and_split_document
 from rag_modules.vector_store import create_vector_store
 
-data_dir = "../data"
-persist_dir = "../chroma_db"
+data_dir = "./data"
+persist_dir = "./chroma_db"
 
 all_docs = []
 for file in os.listdir(data_dir):

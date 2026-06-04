@@ -1,12 +1,35 @@
+import os
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 import streamlit as st
 import os
 from openai import OpenAI
 from datetime import datetime
 import json
+# ========= mysql模块导入 =========
+import mysql.connector
+from mysql.connector import Error
+from dotenv import load_dotenv
+load_dotenv()
+DB_CONFIG = {
+    'host': os.getenv('MYSQL_HOST', 'localhost'),
+    'user': os.getenv('MYSQL_USER', 'root'),
+    'password': os.getenv('MYSQL_PASSWORD', ''),
+    'database': os.getenv('MYSQL_DATABASE', 'ai_companion')
+}
+
+def get_db_connection():
+    """获取数据库连接"""
+    try:
+        conn = mysql.connector.connect(**DB_CONFIG)
+        return conn
+    except Error as e:
+        st.error(f"数据库连接失败: {e}")
+        return None
 
 # ===== RAG 模块导入 =====
 from rag_modules.vector_store import load_vector_store
 from rag_modules.qa_chain import create_qa_chain
+
 
 # ===== Agent 模块导入 =====
 from agent_modules.react_agent import ReActAgent
@@ -28,48 +51,86 @@ def generate_session_name():
 
 def save_session():
     if st.session_state.current_session:
-        session_data = {
-            "nickname": st.session_state.nickname,
-            "nature": st.session_state.nature,
-            "current_session": st.session_state.current_session,
-            "messages": st.session_state.messages
-        }
-        if not os.path.exists("sessions"):
-            os.mkdir("sessions")
-        with open(f"sessions/{st.session_state.current_session}.json", "w", encoding="utf-8") as f:
-            json.dump(session_data, f, ensure_ascii=False, indent=2)
+        conn = get_db_connection()
+        if conn is None:
+            return
+        try:
+            cursor = conn.cursor()
+            sql = """
+                REPLACE INTO sessions (session_id, nickname, nature, messages)
+                VALUES (%s, %s, %s, %s)
+            """
+            messages_json = json.dumps(st.session_state.messages, ensure_ascii=False)
+            cursor.execute(sql, (
+                st.session_state.current_session,
+                st.session_state.nickname,
+                st.session_state.nature,
+                messages_json
+            ))
+            conn.commit()
+            cursor.close()
+        except Error as e:
+            st.error(f"保存会话失败: {e}")
+        finally:
+            conn.close()
 
 def load_sessions():
-    session_list = []
-    if os.path.exists("sessions"):
-        file_list = os.listdir("sessions")
-        for filename in file_list:
-            if filename.endswith(".json"):
-                session_list.append(filename[:-5])
-    session_list.sort(reverse=True)
-    return session_list
+    conn = get_db_connection()
+    if conn is None:
+        return []
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT session_id FROM sessions ORDER BY updated_at DESC")
+        rows = cursor.fetchall()
+        session_list = [row[0] for row in rows]
+        cursor.close()
+        return session_list
+    except Error as e:
+        st.error(f"加载会话列表失败: {e}")
+        return []
+    finally:
+        conn.close()
 
 def load_session(session_name):
+    conn = get_db_connection()
+    if conn is None:
+        return
     try:
-        if os.path.exists(f"sessions/{session_name}.json"):
-            with open(f"sessions/{session_name}.json", "r", encoding="utf-8") as f:
-                session_data = json.load(f)
-                st.session_state.messages = session_data["messages"]
-                st.session_state.nickname = session_data["nickname"]
-                st.session_state.nature = session_data["nature"]
-                st.session_state.current_session = session_name
-    except Exception:
-        st.error("加载会话失败!")
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT nickname, nature, messages FROM sessions WHERE session_id = %s",
+            (session_name,)
+        )
+        row = cursor.fetchone()
+        if row:
+            st.session_state.nickname = row[0]
+            st.session_state.nature = row[1]
+            st.session_state.messages = json.loads(row[2])
+            st.session_state.current_session = session_name
+        else:
+            st.warning(f"会话 {session_name} 不存在")
+        cursor.close()
+    except Error as e:
+        st.error(f"加载会话失败: {e}")
+    finally:
+        conn.close()
 
 def delete_session(session_name):
+    conn = get_db_connection()
+    if conn is None:
+        return
     try:
-        if os.path.exists(f"sessions/{session_name}.json"):
-            os.remove(f"sessions/{session_name}.json")
-            if session_name == st.session_state.current_session:
-                st.session_state.messages = []
-                st.session_state.current_session = generate_session_name()
-    except Exception:
-        st.error("删除会话失败!")
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_name,))
+        conn.commit()
+        cursor.close()
+        if session_name == st.session_state.current_session:
+            st.session_state.messages = []
+            st.session_state.current_session = generate_session_name()
+    except Error as e:
+        st.error(f"删除会话失败: {e}")
+    finally:
+        conn.close()
 # -----------------------------
 
 st.title("AI智能伴侣")
